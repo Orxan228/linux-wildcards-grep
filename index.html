@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Linux :: Wildcards, Patterns & grep</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700;800&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,700;0,9..144,900;1,9..144,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0e0c;
+    --bg-2: #14161312;
+    --ink: #e8e4d8;
+    --ink-dim: #8a8b85;
+    --ink-faint: #4a4b47;
+    --accent: #d4ff3a;
+    --accent-2: #ff5c38;
+    --accent-3: #68c9ff;
+    --line: #26282400;
+    --line-solid: #1f211d;
+    --paper: #f4f0e4;
+    --paper-ink: #0d0e0c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 15px;
+    line-height: 1.65;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image:
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.015) 0 1px, transparent 1px 3px);
+    pointer-events: none;
+    z-index: 1000;
+    mix-blend-mode: overlay;
+  }
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 30% 20%, rgba(212, 255, 58, 0.05), transparent 50%),
+      radial-gradient(ellipse at 70% 80%, rgba(255, 92, 56, 0.04), transparent 50%);
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  /* Top bar */
+  .topbar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 48px;
+    background: rgba(13, 14, 12, 0.85);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line-solid);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    z-index: 100;
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .topbar-left { display: flex; gap: 24px; align-items: center; color: var(--ink-dim); }
+  .topbar-left .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+  .topbar-right { display: flex; gap: 16px; align-items: center; }
+  .lang-switch {
+    display: flex;
+    background: transparent;
+    border: 1px solid var(--line-solid);
+    border-radius: 2px;
+    overflow: hidden;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+  }
+  .lang-switch button {
+    background: transparent;
+    color: var(--ink-dim);
+    border: none;
+    padding: 7px 14px;
+    cursor: pointer;
+    font: inherit;
+    transition: all 0.25s;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .lang-switch button:hover { color: var(--ink); }
+  .lang-switch button.active {
+    background: var(--accent);
+    color: var(--bg);
+  }
+
+  /* Hero */
+  .hero {
+    min-height: 100vh;
+    padding: 120px 48px 80px;
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+    align-items: end;
+    border-bottom: 1px solid var(--line-solid);
+  }
+  .hero::before {
+    content: "$ man pattern-matching";
+    position: absolute;
+    top: 80px; left: 48px;
+    color: var(--ink-faint);
+    font-size: 13px;
+    letter-spacing: 0.05em;
+  }
+  .hero::after {
+    content: "01 / 05";
+    position: absolute;
+    top: 80px; right: 48px;
+    color: var(--ink-faint);
+    font-size: 13px;
+    letter-spacing: 0.2em;
+  }
+  .hero-title {
+    font-family: 'Fraunces', serif;
+    font-weight: 300;
+    font-size: clamp(60px, 11vw, 180px);
+    line-height: 0.88;
+    letter-spacing: -0.04em;
+    color: var(--ink);
+  }
+  .hero-title em {
+    font-style: italic;
+    font-weight: 400;
+    color: var(--accent);
+  }
+  .hero-title .and {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-weight: 300;
+    color: var(--ink-dim);
+    font-size: 0.6em;
+  }
+  .hero-meta {
+    border-left: 1px solid var(--line-solid);
+    padding-left: 32px;
+    max-width: 420px;
+  }
+  .hero-meta .label {
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  .hero-meta p {
+    font-family: 'Fraunces', serif;
+    font-size: 18px;
+    line-height: 1.5;
+    color: var(--ink);
+    font-weight: 300;
+  }
+  .hero-meta .specs {
+    margin-top: 32px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px 24px;
+    font-size: 12px;
+    color: var(--ink-dim);
+    letter-spacing: 0.05em;
+  }
+  .hero-meta .specs div { border-top: 1px solid var(--line-solid); padding-top: 8px; }
+  .hero-meta .specs strong { color: var(--ink); display: block; font-weight: 500; margin-top: 2px; }
+
+  /* Section layout */
+  section {
+    padding: 100px 48px;
+    position: relative;
+    border-bottom: 1px solid var(--line-solid);
+  }
+  .section-head {
+    display: grid;
+    grid-template-columns: 120px 1fr;
+    gap: 48px;
+    margin-bottom: 64px;
+    align-items: start;
+  }
+  .section-num {
+    font-family: 'Fraunces', serif;
+    font-size: 80px;
+    font-weight: 300;
+    line-height: 0.9;
+    color: var(--accent);
+    font-style: italic;
+  }
+  .section-title {
+    font-family: 'Fraunces', serif;
+    font-size: clamp(36px, 5vw, 64px);
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-weight: 400;
+    max-width: 900px;
+  }
+  .section-title em { font-style: italic; color: var(--accent); }
+  .section-kicker {
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    color: var(--ink-dim);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  /* Terminal block */
+  .terminal {
+    background: #0a0b09;
+    border: 1px solid var(--line-solid);
+    border-radius: 6px;
+    font-size: 13.5px;
+    overflow: hidden;
+    margin: 24px 0;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4), 0 0 0 1px rgba(212, 255, 58, 0.03);
+  }
+  .terminal-head {
+    background: #14161300;
+    border-bottom: 1px solid var(--line-solid);
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: var(--ink-faint);
+  }
+  .terminal-dots { display: flex; gap: 6px; margin-right: 12px; }
+  .terminal-dots span {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #333; display: block;
+  }
+  .terminal-dots span:nth-child(1) { background: #ff5f57; }
+  .terminal-dots span:nth-child(2) { background: #febc2e; }
+  .terminal-dots span:nth-child(3) { background: #28c840; }
+  .terminal-body {
+    padding: 18px 20px;
+    white-space: pre-wrap;
+    color: var(--ink);
+    font-family: 'JetBrains Mono', monospace;
+    line-height: 1.7;
+  }
+  .prompt { color: var(--accent); }
+  .prompt::before { content: "$ "; color: var(--accent); }
+  .comment { color: var(--ink-faint); font-style: italic; }
+  .output { color: var(--ink-dim); }
+  .kw { color: var(--accent-3); }
+  .str { color: var(--accent); }
+  .red { color: var(--accent-2); }
+  .match { background: rgba(212, 255, 58, 0.2); color: var(--accent); padding: 0 2px; border-radius: 2px; }
+
+  /* Cards */
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1px;
+    background: var(--line-solid);
+    margin: 40px 0;
+    border: 1px solid var(--line-solid);
+  }
+  .card {
+    background: var(--bg);
+    padding: 28px 24px;
+    position: relative;
+    transition: background 0.3s;
+  }
+  .card:hover { background: #111311; }
+  .card .token {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 36px;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+    margin-bottom: 16px;
+    letter-spacing: -0.02em;
+  }
+  .card h4 {
+    font-family: 'Fraunces', serif;
+    font-size: 20px;
+    font-weight: 500;
+    margin-bottom: 8px;
+    color: var(--ink);
+  }
+  .card p {
+    font-size: 13px;
+    color: var(--ink-dim);
+    line-height: 1.6;
+  }
+  .card .example {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--line-solid);
+    font-size: 12px;
+    color: var(--ink);
+  }
+  .card .example code {
+    color: var(--accent);
+    background: rgba(212, 255, 58, 0.05);
+    padding: 2px 6px;
+    border-radius: 2px;
+  }
+
+  /* Two column layout */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+    margin: 32px 0;
+  }
+  .two-col h3 {
+    font-family: 'Fraunces', serif;
+    font-size: 28px;
+    font-weight: 400;
+    margin-bottom: 16px;
+    color: var(--ink);
+  }
+  .two-col h3 em { color: var(--accent); font-style: italic; }
+
+  /* Prose */
+  .prose {
+    max-width: 760px;
+    font-family: 'Fraunces', serif;
+    font-size: 18px;
+    line-height: 1.65;
+    color: var(--ink);
+    font-weight: 300;
+  }
+  .prose p { margin-bottom: 18px; }
+  .prose strong { color: var(--accent); font-weight: 500; }
+  .prose code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85em;
+    background: rgba(255,255,255,0.06);
+    padding: 2px 7px;
+    border-radius: 3px;
+    color: var(--accent);
+  }
+
+  /* Table of args */
+  .args-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 32px 0;
+    font-size: 13.5px;
+  }
+  .args-table th, .args-table td {
+    text-align: left;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line-solid);
+    vertical-align: top;
+  }
+  .args-table thead th {
+    background: #14161300;
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    color: var(--ink-dim);
+    text-transform: uppercase;
+    font-weight: 500;
+    border-bottom: 1px solid var(--ink-faint);
+  }
+  .args-table tr:hover td { background: rgba(212, 255, 58, 0.03); }
+  .args-table .flag {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  .args-table .flag-long { color: var(--accent-3); font-weight: 500; }
+  .args-table td:last-child {
+    color: var(--ink-dim);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+  }
+
+  /* Pull quote */
+  .pull {
+    margin: 80px 0;
+    padding: 48px 0;
+    border-top: 1px solid var(--line-solid);
+    border-bottom: 1px solid var(--line-solid);
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: clamp(24px, 3.5vw, 42px);
+    line-height: 1.3;
+    font-weight: 300;
+    color: var(--ink);
+    max-width: 900px;
+    letter-spacing: -0.01em;
+  }
+  .pull::before {
+    content: "❝";
+    display: block;
+    font-size: 60px;
+    color: var(--accent);
+    line-height: 0.5;
+    margin-bottom: 20px;
+    font-style: normal;
+  }
+
+  /* Footer */
+  footer {
+    padding: 60px 48px 40px;
+    text-align: center;
+    border-top: 1px solid var(--line-solid);
+    color: var(--ink-faint);
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+  footer strong { color: var(--accent); }
+
+  /* Marquee divider */
+  .marquee {
+    overflow: hidden;
+    border-top: 1px solid var(--line-solid);
+    border-bottom: 1px solid var(--line-solid);
+    padding: 14px 0;
+    background: #0a0b09;
+  }
+  .marquee-inner {
+    display: inline-flex;
+    white-space: nowrap;
+    animation: scroll 40s linear infinite;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.15em;
+    color: var(--ink-dim);
+  }
+  .marquee-inner span { margin-right: 48px; }
+  .marquee-inner span::before { content: "◆ "; color: var(--accent); }
+  @keyframes scroll {
+    to { transform: translateX(-50%); }
+  }
+
+  /* Intro blocks for concept */
+  .concept-block {
+    display: grid;
+    grid-template-columns: 140px 1fr;
+    gap: 32px;
+    padding: 28px 0;
+    border-top: 1px solid var(--line-solid);
+  }
+  .concept-block:last-child { border-bottom: 1px solid var(--line-solid); }
+  .concept-label {
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--ink-dim);
+    text-transform: uppercase;
+    padding-top: 4px;
+  }
+  .concept-label .idx {
+    display: block;
+    font-family: 'Fraunces', serif;
+    font-size: 36px;
+    color: var(--accent);
+    font-style: italic;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .concept-body h3 {
+    font-family: 'Fraunces', serif;
+    font-weight: 400;
+    font-size: 28px;
+    margin-bottom: 10px;
+    color: var(--ink);
+  }
+  .concept-body p {
+    color: var(--ink-dim);
+    max-width: 700px;
+    font-size: 14px;
+    line-height: 1.7;
+  }
+  .concept-body p strong { color: var(--ink); font-weight: 500; }
+  .concept-body code {
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--accent);
+    background: rgba(212, 255, 58, 0.06);
+    padding: 1px 6px;
+    border-radius: 2px;
+    font-size: 0.9em;
+  }
+
+  /* Inline examples panel */
+  .demo {
+    margin: 20px 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  .demo .note {
+    background: linear-gradient(180deg, #111311, #0d0e0c);
+    border: 1px solid var(--line-solid);
+    padding: 20px;
+    border-radius: 6px;
+    font-size: 13.5px;
+    color: var(--ink-dim);
+    line-height: 1.65;
+  }
+  .demo .note h5 {
+    font-family: 'Fraunces', serif;
+    font-size: 20px;
+    color: var(--ink);
+    font-weight: 400;
+    margin-bottom: 10px;
+  }
+  .demo .note h5::before { content: "→ "; color: var(--accent); }
+
+  /* Sticky indicator */
+  .scroll-indicator {
+    position: fixed;
+    right: 24px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .scroll-indicator a {
+    display: block;
+    width: 24px;
+    height: 2px;
+    background: var(--ink-faint);
+    transition: all 0.3s;
+  }
+  .scroll-indicator a:hover, .scroll-indicator a.active {
+    background: var(--accent);
+    width: 36px;
+  }
+
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: 1fr; padding: 100px 24px 60px; }
+    .hero::before, .hero::after { left: 24px; right: 24px; }
+    section { padding: 60px 24px; }
+    .section-head { grid-template-columns: 1fr; gap: 16px; margin-bottom: 40px; }
+    .section-num { font-size: 56px; }
+    .two-col, .demo { grid-template-columns: 1fr; gap: 24px; }
+    .concept-block { grid-template-columns: 1fr; gap: 10px; }
+    .scroll-indicator { display: none; }
+    footer { padding: 40px 24px; }
+  }
+
+  /* Fade-in reveal */
+  [data-reveal] {
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.8s ease, transform 0.8s ease;
+  }
+  [data-reveal].in {
+    opacity: 1;
+    transform: translateY(0);
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <span class="dot"></span>
+    <span data-i18n="topbar.session">/dev/tty · active session</span>
+  </div>
+  <div class="topbar-right">
+    <span data-i18n="topbar.lang" style="color: var(--ink-faint); font-size: 11px;">language</span>
+    <div class="lang-switch">
+      <button data-lang="en" class="active">EN</button>
+      <button data-lang="ru">RU</button>
+    </div>
+  </div>
+</div>
+
+<div class="scroll-indicator">
+  <a href="#hero" class="active"></a>
+  <a href="#wildcards"></a>
+  <a href="#patterns"></a>
+  <a href="#grep"></a>
+  <a href="#args"></a>
+  <a href="#mastery"></a>
+</div>
+
+<!-- HERO -->
+<header class="hero" id="hero">
+  <h1 class="hero-title">
+    <span data-i18n="hero.t1">Wildcards,</span><br>
+    <em data-i18n="hero.t2">patterns</em><br>
+    <span class="and" data-i18n="hero.t3">and the</span> <span data-i18n="hero.t4">power of</span><br>
+    <em data-i18n="hero.t5">grep</em><span style="color: var(--accent-2)">.</span>
+  </h1>
+  <div class="hero-meta">
+    <div class="label" data-i18n="hero.label">A field guide · linux shell</div>
+    <p data-i18n="hero.intro">A practical tour through the glyphs that filter the filesystem — and the tool that made text searching a verb. Built for people who live in terminals.</p>
+    <div class="specs">
+      <div><span data-i18n="hero.spec1.k">Topics</span><strong data-i18n="hero.spec1.v">Globs · Regex · grep</strong></div>
+      <div><span data-i18n="hero.spec2.k">Level</span><strong data-i18n="hero.spec2.v">Beginner → Advanced</strong></div>
+      <div><span data-i18n="hero.spec3.k">Sections</span><strong>05</strong></div>
+      <div><span data-i18n="hero.spec4.k">Examples</span><strong>40+</strong></div>
+    </div>
+  </div>
+</header>
+
+<div class="marquee">
+  <div class="marquee-inner">
+    <span>* matches anything</span><span>? matches one</span><span>[abc] matches a set</span>
+    <span>{jpg,png} expands a list</span><span>grep -i ignores case</span><span>grep -r recurses deep</span>
+    <span>-E enables ERE</span><span>-v inverts the match</span><span>^start $end</span>
+    <span>* matches anything</span><span>? matches one</span><span>[abc] matches a set</span>
+    <span>{jpg,png} expands a list</span><span>grep -i ignores case</span><span>grep -r recurses deep</span>
+    <span>-E enables ERE</span><span>-v inverts the match</span><span>^start $end</span>
+  </div>
+</div>
+
+<!-- WILDCARDS -->
+<section id="wildcards">
+  <div class="section-head" data-reveal>
+    <div class="section-num">01</div>
+    <div>
+      <div class="section-kicker" data-i18n="w.kicker">Shell globbing</div>
+      <h2 class="section-title" data-i18n="w.title">Wildcards: the shell's <em>little vocabulary</em> for matching many things at once.</h2>
+    </div>
+  </div>
+
+  <div class="prose" data-reveal>
+    <p data-i18n="w.p1">Before a command even begins to run, the shell quietly rewrites your words. Type <code>ls *.txt</code> and Bash doesn't hand <code>*.txt</code> to <code>ls</code> at all — it first expands that pattern into every matching filename. This silent substitution is called <strong>globbing</strong>, and mastering its handful of symbols is what separates clicking files from commanding them.</p>
+    <p data-i18n="w.p2">Wildcards operate on <strong>filenames</strong>, not on arbitrary text. They are part of the shell. This is the critical distinction between globs and the regular expressions we will meet later.</p>
+  </div>
+
+  <h3 style="font-family: 'Fraunces', serif; font-weight: 400; font-size: 28px; margin: 60px 0 20px; color: var(--ink);" data-reveal data-i18n="w.core">The core symbols</h3>
+
+  <div class="card-grid" data-reveal>
+    <div class="card">
+      <div class="token">*</div>
+      <h4 data-i18n="w.star.h">Asterisk</h4>
+      <p data-i18n="w.star.p">Matches zero or more of any character, except a leading dot. The workhorse of the shell.</p>
+      <div class="example"><code>ls *.log</code> → all .log files</div>
+    </div>
+    <div class="card">
+      <div class="token">?</div>
+      <h4 data-i18n="w.q.h">Question mark</h4>
+      <p data-i18n="w.q.p">Matches exactly one single character. Useful when you know the length.</p>
+      <div class="example"><code>ls file?.txt</code> → file1.txt, fileA.txt</div>
+    </div>
+    <div class="card">
+      <div class="token">[ ]</div>
+      <h4 data-i18n="w.br.h">Brackets</h4>
+      <p data-i18n="w.br.p">Match exactly one character from the enclosed set or range.</p>
+      <div class="example"><code>ls [abc]*.sh</code> → a*, b*, c* scripts</div>
+    </div>
+    <div class="card">
+      <div class="token">[!…]</div>
+      <h4 data-i18n="w.neg.h">Negated set</h4>
+      <p data-i18n="w.neg.p">Match any single character <em>not</em> in the set. In Bash you can also write <code>[^…]</code>.</p>
+      <div class="example"><code>ls [!a-c]*</code> → names not starting a–c</div>
+    </div>
+    <div class="card">
+      <div class="token">{ , }</div>
+      <h4 data-i18n="w.br2.h">Brace expansion</h4>
+      <p data-i18n="w.br2.p">Not a glob — it expands a comma list into multiple strings before matching.</p>
+      <div class="example"><code>cp img.{jpg,png}</code> → img.jpg img.png</div>
+    </div>
+    <div class="card">
+      <div class="token">**</div>
+      <h4 data-i18n="w.gs.h">Globstar</h4>
+      <p data-i18n="w.gs.p">With <code>shopt -s globstar</code>, recursively matches directories at any depth.</p>
+      <div class="example"><code>ls **/*.py</code> → every .py, any depth</div>
+    </div>
+  </div>
+
+  <div class="terminal" data-reveal>
+    <div class="terminal-head">
+      <div class="terminal-dots"><span></span><span></span><span></span></div>
+      <span>bash · demonstrating wildcards</span>
+    </div>
+<div class="terminal-body"><span class="comment"># starting inventory</span>
+<span class="prompt"></span>ls
+<span class="output">alpha.txt  beta.txt  gamma.log  delta.log  notes.md  old1.bak  old2.bak</span>
+
+<span class="comment"># all .txt files — the classic use of *</span>
+<span class="prompt"></span>ls *.txt
+<span class="output">alpha.txt  beta.txt</span>
+
+<span class="comment"># exactly one char before .bak — ? is precise</span>
+<span class="prompt"></span>ls old?.bak
+<span class="output">old1.bak  old2.bak</span>
+
+<span class="comment"># only files starting with a, b or g</span>
+<span class="prompt"></span>ls [abg]*
+<span class="output">alpha.txt  beta.txt  gamma.log</span>
+
+<span class="comment"># everything EXCEPT .log files, using negation</span>
+<span class="prompt"></span>ls !(*.log)        <span class="comment"># extglob</span>
+<span class="output">alpha.txt  beta.txt  notes.md  old1.bak  old2.bak</span>
+
+<span class="comment"># brace expansion: conjures names that may not exist yet</span>
+<span class="prompt"></span>touch report-{jan,feb,mar}-2026.md
+<span class="prompt"></span>ls report-*
+<span class="output">report-feb-2026.md  report-jan-2026.md  report-mar-2026.md</span></div>
+  </div>
+
+  <div class="two-col" data-reveal>
+    <div>
+      <h3 data-i18n="w.gotcha.h">The <em>silent gotcha</em></h3>
+      <p style="color: var(--ink-dim); font-size: 14px; line-height: 1.7;" data-i18n="w.gotcha.p">If a glob matches nothing, Bash by default passes the literal pattern to the command — which can produce confusing errors. Turn on <code style="color:var(--accent)">shopt -s nullglob</code> to make unmatched globs expand to nothing, or <code style="color:var(--accent)">failglob</code> to throw an error instead.</p>
+    </div>
+    <div>
+      <h3 data-i18n="w.hidden.h">Hidden files are <em>hidden on purpose</em></h3>
+      <p style="color: var(--ink-dim); font-size: 14px; line-height: 1.7;" data-i18n="w.hidden.p">A bare <code style="color:var(--accent)">*</code> will not match files beginning with a dot. To include dotfiles, enable <code style="color:var(--accent)">shopt -s dotglob</code>, or be explicit: <code style="color:var(--accent)">.* *</code>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- PATTERNS -->
+<section id="patterns">
+  <div class="section-head" data-reveal>
+    <div class="section-num">02</div>
+    <div>
+      <div class="section-kicker" data-i18n="p.kicker">Brace expansion & pattern creation</div>
+      <h2 class="section-title" data-i18n="p.title">Creating <em>patterns</em> with <code style="font-family:'JetBrains Mono', monospace; font-size: 0.85em; background: rgba(255,255,255,0.06); padding:4px 12px; border-radius: 4px; color: var(--accent); font-style: normal;">{ }</code> — generating, not matching.</h2>
+    </div>
+  </div>
+
+  <div class="prose" data-reveal>
+    <p data-i18n="p.p1">Brace expansion is often filed next to wildcards, but it does something fundamentally different. Wildcards <strong>match existing names</strong>. Braces <strong>invent new ones</strong>. The shell performs brace expansion first, <em>before</em> any filename lookup — so you can use it to create directories, write repetitive commands in one line, or generate sequences.</p>
+  </div>
+
+  <div class="concept-block" data-reveal>
+    <div class="concept-label"><span class="idx">i.</span>Comma lists</div>
+    <div class="concept-body">
+      <h3 data-i18n="p.c1.h">Comma-separated alternatives</h3>
+      <p data-i18n="p.c1.p">The simplest form. <code>{a,b,c}</code> expands to three copies of the surrounding text, one for each element. Order is preserved exactly.</p>
+      <p><code>echo pre-{alpha,beta,gamma}.log</code> → <span style="color: var(--accent)">pre-alpha.log pre-beta.log pre-gamma.log</span></p>
+    </div>
+  </div>
+
+  <div class="concept-block" data-reveal>
+    <div class="concept-label"><span class="idx">ii.</span>Ranges</div>
+    <div class="concept-body">
+      <h3 data-i18n="p.c2.h">Numeric and alphabetic sequences</h3>
+      <p data-i18n="p.c2.p">Two dots declare a range. Numbers, letters, padded numbers, and even stepped ranges all work — perfect for batch operations.</p>
+      <p><code>mkdir day-{01..10}</code> → day-01 through day-10, zero-padded</p>
+      <p><code>echo {a..e}</code> → a b c d e</p>
+      <p><code>echo {0..20..2}</code> → 0 2 4 6 … 20 (step of 2)</p>
+    </div>
+  </div>
+
+  <div class="concept-block" data-reveal>
+    <div class="concept-label"><span class="idx">iii.</span>Nesting</div>
+    <div class="concept-body">
+      <h3 data-i18n="p.c3.h">Nested and combined braces</h3>
+      <p data-i18n="p.c3.p">Braces can nest, and adjacent braces produce a Cartesian product. This is where pattern creation becomes genuinely expressive.</p>
+      <p><code>echo {A,B}{1,2}</code> → <span style="color: var(--accent)">A1 A2 B1 B2</span></p>
+      <p><code>echo img-{jan,feb}.{jpg,png}</code> → four combined filenames</p>
+    </div>
+  </div>
+
+  <div class="terminal" data-reveal>
+    <div class="terminal-head">
+      <div class="terminal-dots"><span></span><span></span><span></span></div>
+      <span>bash · practical pattern creation</span>
+    </div>
+<div class="terminal-body"><span class="comment"># scaffold a project in a single line</span>
+<span class="prompt"></span>mkdir -p my-app/{src,tests,docs,build}/{assets,config}
+<span class="prompt"></span>tree my-app -L 2
+<span class="output">my-app
+├── build
+│   ├── assets
+│   └── config
+├── docs
+│   ├── assets
+│   └── config
+├── src
+│   ├── assets
+│   └── config
+└── tests
+    ├── assets
+    └── config</span>
+
+<span class="comment"># backup a file by cloning it with a suffix (string duplication trick)</span>
+<span class="prompt"></span>cp config.yml{,.bak}
+<span class="comment"># expands to: cp config.yml config.yml.bak</span>
+
+<span class="comment"># rename is rewrite the old name & new name both from braces</span>
+<span class="prompt"></span>mv project-{old,new}.tar.gz
+
+<span class="comment"># generate a numbered series</span>
+<span class="prompt"></span>touch log-{2020..2026}.txt
+<span class="prompt"></span>ls log-*
+<span class="output">log-2020.txt  log-2021.txt  log-2022.txt  log-2023.txt
+log-2024.txt  log-2025.txt  log-2026.txt</span>
+
+<span class="comment"># combine with a glob — different tools, same line</span>
+<span class="prompt"></span>rm old-{draft,temp,cache}-*.tmp</div>
+  </div>
+
+  <div class="pull" data-reveal data-i18n="p.pull">Brace expansion is a text generator. Wildcards are a filesystem filter. Knowing which you need is the difference between a command that works and a command that fails silently.</div>
+</section>
+
+<!-- GREP -->
+<section id="grep">
+  <div class="section-head" data-reveal>
+    <div class="section-num">03</div>
+    <div>
+      <div class="section-kicker" data-i18n="g.kicker">grep · global regular expression print</div>
+      <h2 class="section-title" data-i18n="g.title">Meet <em>grep</em> — the text search that turned into a verb.</h2>
+    </div>
+  </div>
+
+  <div class="prose" data-reveal>
+    <p data-i18n="g.p1"><strong>grep</strong> takes its name from an old <em>ed</em> editor command: <code>g/re/p</code> — globally search for a regular expression and print. Written by Ken Thompson in 1974, it remains one of the most universally used tools on any Unix-like system. If Linux is a verb, grepping is one of its most common conjugations.</p>
+    <p data-i18n="g.p2">The syntax is simple: <code>grep PATTERN FILE</code>. The behaviour is deep — because the <em>pattern</em> is a regular expression, and because grep has accumulated an armoury of flags over fifty years of use.</p>
+  </div>
+
+  <div class="terminal" data-reveal>
+    <div class="terminal-head">
+      <div class="terminal-dots"><span></span><span></span><span></span></div>
+      <span>bash · grep basics</span>
+    </div>
+<div class="terminal-body"><span class="comment"># the simplest form: find a word in a file</span>
+<span class="prompt"></span>cat access.log
+<span class="output">192.168.1.4 - GET /home 200
+192.168.1.7 - POST /login 401
+10.0.0.2 - GET /admin 403
+192.168.1.4 - GET /api 500</span>
+
+<span class="prompt"></span>grep <span class="str">"500"</span> access.log
+<span class="output">192.168.1.4 - GET /api <span class="match">500</span></span>
+
+<span class="comment"># case-insensitive, with line numbers and colour</span>
+<span class="prompt"></span>grep -in <span class="str">"error"</span> app.log
+<span class="output"><span class="kw">12</span>:ERROR: database unreachable
+<span class="kw">47</span>:error: file not found
+<span class="kw">91</span>:Error — retry scheduled</span>
+
+<span class="comment"># recursive search across every file in a tree</span>
+<span class="prompt"></span>grep -rn <span class="str">"TODO"</span> ./src
+<span class="output">./src/main.py:<span class="kw">14</span>:# <span class="match">TODO</span>: handle null case
+./src/api.py:<span class="kw">73</span>:  # <span class="match">TODO</span>: rate-limit here</span>
+
+<span class="comment"># the inverse — show lines that do NOT match</span>
+<span class="prompt"></span>grep -v <span class="str">"^#"</span> config.ini
+<span class="output">port=8080
+host=localhost
+retries=3</span></div>
+  </div>
+
+  <h3 style="font-family: 'Fraunces', serif; font-weight: 400; font-size: 28px; margin: 60px 0 20px; color: var(--ink);" data-reveal data-i18n="g.regex">Regular expression flavours</h3>
+
+  <div class="prose" data-reveal>
+    <p data-i18n="g.regex.p">grep accepts three dialects of regex, each unlocked by a flag. Knowing which one you're in prevents half the frustrations of pattern matching.</p>
+  </div>
+
+  <div class="card-grid" data-reveal>
+    <div class="card">
+      <div class="token" style="font-size: 18px; letter-spacing: 0;">grep &nbsp;(BRE)</div>
+      <h4 data-i18n="g.bre.h">Basic Regex</h4>
+      <p data-i18n="g.bre.p">The default. Metacharacters like <code style="background: rgba(255,255,255,0.06); padding: 1px 4px;">+</code>, <code style="background: rgba(255,255,255,0.06); padding: 1px 4px;">?</code>, <code style="background: rgba(255,255,255,0.06); padding: 1px 4px;">{ }</code>, <code style="background: rgba(255,255,255,0.06); padding: 1px 4px;">( )</code> must be escaped with a backslash to gain special meaning.</p>
+      <div class="example"><code>grep 'colou\?r' file</code></div>
+    </div>
+    <div class="card">
+      <div class="token" style="font-size: 18px; letter-spacing: 0;">-E &nbsp;(ERE)</div>
+      <h4 data-i18n="g.ere.h">Extended Regex</h4>
+      <p data-i18n="g.ere.p">What most people expect from regex. <code style="background: rgba(255,255,255,0.06); padding: 1px 4px;">+ ? | ( ) { }</code> are all special by default — no escaping needed. Also available as the separate command <code style="background: rgba(255,255,255,0.06); padding: 1px 4px;">egrep</code>.</p>
+      <div class="example"><code>grep -E 'cat|dog|fish' pets</code></div>
+    </div>
+    <div class="card">
+      <div class="token" style="font-size: 18px; letter-spacing: 0;">-P &nbsp;(PCRE)</div>
+      <h4 data-i18n="g.pcre.h">Perl-Compatible</h4>
+      <p data-i18n="g.pcre.p">The most powerful: lookaheads, lookbehinds, <code style="background: rgba(255,255,255,0.06); padding: 1px 4px;">\d</code>, <code style="background: rgba(255,255,255,0.06); padding: 1px 4px;">\w</code>, non-greedy quantifiers. Not available on every build.</p>
+      <div class="example"><code>grep -P '\d{3}-\d{4}' phones</code></div>
+    </div>
+    <div class="card">
+      <div class="token" style="font-size: 18px; letter-spacing: 0;">-F &nbsp;(fixed)</div>
+      <h4 data-i18n="g.f.h">Fixed strings</h4>
+      <p data-i18n="g.f.p">Turn regex <em>off</em>. The pattern is treated as a literal string. Fast, safe, and what you want when searching for symbols like <code style="background: rgba(255,255,255,0.06); padding: 1px 4px;">*.txt</code> verbatim.</p>
+      <div class="example"><code>grep -F '192.168.1.1' log</code></div>
+    </div>
+  </div>
+
+  <h3 style="font-family: 'Fraunces', serif; font-weight: 400; font-size: 28px; margin: 60px 0 20px; color: var(--ink);" data-reveal data-i18n="g.meta">Regex metacharacters at a glance</h3>
+
+  <table class="args-table" data-reveal>
+    <thead>
+      <tr><th data-i18n="g.meta.th1">Symbol</th><th data-i18n="g.meta.th2">Meaning</th><th data-i18n="g.meta.th3">Example</th></tr>
+    </thead>
+    <tbody>
+      <tr><td class="flag">.</td><td data-i18n="g.meta.t1">Any single character</td><td>grep 'c.t' → cat, cut, c7t</td></tr>
+      <tr><td class="flag">^</td><td data-i18n="g.meta.t2">Start of line anchor</td><td>grep '^Error' → lines starting with Error</td></tr>
+      <tr><td class="flag">$</td><td data-i18n="g.meta.t3">End of line anchor</td><td>grep 'done$' → lines ending with done</td></tr>
+      <tr><td class="flag">*</td><td data-i18n="g.meta.t4">Zero or more of previous</td><td>grep 'ab*c' → ac, abc, abbc</td></tr>
+      <tr><td class="flag">+</td><td data-i18n="g.meta.t5">One or more (ERE)</td><td>grep -E 'ab+c' → abc, abbc (not ac)</td></tr>
+      <tr><td class="flag">?</td><td data-i18n="g.meta.t6">Zero or one (ERE)</td><td>grep -E 'colou?r' → color, colour</td></tr>
+      <tr><td class="flag">[ ]</td><td data-i18n="g.meta.t7">Character class</td><td>grep '[0-9]' → any digit</td></tr>
+      <tr><td class="flag">[^ ]</td><td data-i18n="g.meta.t8">Negated class</td><td>grep '[^0-9]' → any non-digit</td></tr>
+      <tr><td class="flag">|</td><td data-i18n="g.meta.t9">Alternation (ERE)</td><td>grep -E 'cat|dog' → either word</td></tr>
+      <tr><td class="flag">( )</td><td data-i18n="g.meta.t10">Grouping (ERE)</td><td>grep -E '(ab)+' → ab, abab, ababab</td></tr>
+      <tr><td class="flag">{n,m}</td><td data-i18n="g.meta.t11">Repetition range</td><td>grep -E '[0-9]{3,5}' → 3 to 5 digits</td></tr>
+      <tr><td class="flag">\b</td><td data-i18n="g.meta.t12">Word boundary</td><td>grep '\bcat\b' → cat, not catapult</td></tr>
+      <tr><td class="flag">\d \w \s</td><td data-i18n="g.meta.t13">Digit, word, whitespace (PCRE)</td><td>grep -P '\w+\d' → word then digit</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ARGUMENTS -->
+<section id="args">
+  <div class="section-head" data-reveal>
+    <div class="section-num">04</div>
+    <div>
+      <div class="section-kicker" data-i18n="a.kicker">Every flag that matters</div>
+      <h2 class="section-title" data-i18n="a.title">grep's <em>arsenal</em> — arguments explained, one at a time.</h2>
+    </div>
+  </div>
+
+  <div class="section-kicker" style="margin-top: 48px; margin-bottom: 16px;" data-reveal data-i18n="a.sub1">— Matching control</div>
+  <table class="args-table" data-reveal>
+    <thead><tr><th>Short</th><th>Long</th><th data-i18n="a.th3">Description</th><th data-i18n="a.th4">Example</th></tr></thead>
+    <tbody>
+      <tr><td class="flag">-i</td><td class="flag flag-long">--ignore-case</td><td data-i18n="a.r1">Case-insensitive matching — Cat, CAT, cat all match.</td><td>grep -i "hello" file</td></tr>
+      <tr><td class="flag">-v</td><td class="flag flag-long">--invert-match</td><td data-i18n="a.r2">Select <em>non</em>-matching lines — the inverse search.</td><td>grep -v "^#" config.ini</td></tr>
+      <tr><td class="flag">-w</td><td class="flag flag-long">--word-regexp</td><td data-i18n="a.r3">Match only whole words — "cat" won't match "category".</td><td>grep -w "log" app.txt</td></tr>
+      <tr><td class="flag">-x</td><td class="flag flag-long">--line-regexp</td><td data-i18n="a.r4">Match only entire lines (pattern must span the full line).</td><td>grep -x "DONE" status</td></tr>
+      <tr><td class="flag">-E</td><td class="flag flag-long">--extended-regexp</td><td data-i18n="a.r5">Enable Extended Regex: +, ?, |, ( ), { } are special.</td><td>grep -E "cat|dog" pets</td></tr>
+      <tr><td class="flag">-F</td><td class="flag flag-long">--fixed-strings</td><td data-i18n="a.r6">Treat pattern as literal — no regex interpretation.</td><td>grep -F "1.2.3" version</td></tr>
+      <tr><td class="flag">-P</td><td class="flag flag-long">--perl-regexp</td><td data-i18n="a.r7">Enable Perl-Compatible Regex. Supports \d, \w, lookarounds.</td><td>grep -P "\d{4}" dates</td></tr>
+      <tr><td class="flag">-e PAT</td><td class="flag flag-long">--regexp=PAT</td><td data-i18n="a.r8">Supply multiple patterns; match any of them.</td><td>grep -e "err" -e "fail" log</td></tr>
+      <tr><td class="flag">-f FILE</td><td class="flag flag-long">--file=FILE</td><td data-i18n="a.r9">Read patterns (one per line) from FILE.</td><td>grep -f patterns.txt data</td></tr>
+    </tbody>
+  </table>
+
+  <div class="section-kicker" style="margin-top: 48px; margin-bottom: 16px;" data-reveal data-i18n="a.sub2">— Output control</div>
+  <table class="args-table" data-reveal>
+    <thead><tr><th>Short</th><th>Long</th><th data-i18n="a.th3">Description</th><th data-i18n="a.th4">Example</th></tr></thead>
+    <tbody>
+      <tr><td class="flag">-c</td><td class="flag flag-long">--count</td><td data-i18n="a.o1">Print only the count of matching lines per file.</td><td>grep -c "error" log</td></tr>
+      <tr><td class="flag">-n</td><td class="flag flag-long">--line-number</td><td data-i18n="a.o2">Prefix each match with its 1-based line number.</td><td>grep -n "def " app.py</td></tr>
+      <tr><td class="flag">-H</td><td class="flag flag-long">--with-filename</td><td data-i18n="a.o3">Print filename with each match (default when multiple files).</td><td>grep -H "key" *.cfg</td></tr>
+      <tr><td class="flag">-h</td><td class="flag flag-long">--no-filename</td><td data-i18n="a.o4">Suppress filename prefix on output.</td><td>grep -h "key" *.cfg</td></tr>
+      <tr><td class="flag">-l</td><td class="flag flag-long">--files-with-matches</td><td data-i18n="a.o5">Print only the names of files containing a match.</td><td>grep -l "TODO" -r .</td></tr>
+      <tr><td class="flag">-L</td><td class="flag flag-long">--files-without-match</td><td data-i18n="a.o6">Print only files that contain <em>no</em> match.</td><td>grep -L "copyright" *.c</td></tr>
+      <tr><td class="flag">-o</td><td class="flag flag-long">--only-matching</td><td data-i18n="a.o7">Print only the matched substring, not the whole line.</td><td>grep -oP '\d+' data</td></tr>
+      <tr><td class="flag">-q</td><td class="flag flag-long">--quiet</td><td data-i18n="a.o8">Silent mode — exit 0 if found, 1 if not. For scripts.</td><td>grep -q "ok" && echo yes</td></tr>
+      <tr><td class="flag">--color=auto</td><td class="flag flag-long"></td><td data-i18n="a.o9">Highlight matches. Most shells alias it on by default.</td><td>grep --color=auto "word"</td></tr>
+    </tbody>
+  </table>
+
+  <div class="section-kicker" style="margin-top: 48px; margin-bottom: 16px;" data-reveal data-i18n="a.sub3">— Context & scope</div>
+  <table class="args-table" data-reveal>
+    <thead><tr><th>Short</th><th>Long</th><th data-i18n="a.th3">Description</th><th data-i18n="a.th4">Example</th></tr></thead>
+    <tbody>
+      <tr><td class="flag">-A N</td><td class="flag flag-long">--after-context=N</td><td data-i18n="a.c1">Print N lines <em>after</em> each match.</td><td>grep -A 3 "error" log</td></tr>
+      <tr><td class="flag">-B N</td><td class="flag flag-long">--before-context=N</td><td data-i18n="a.c2">Print N lines <em>before</em> each match.</td><td>grep -B 2 "crash" log</td></tr>
+      <tr><td class="flag">-C N</td><td class="flag flag-long">--context=N</td><td data-i18n="a.c3">Print N lines of context on both sides.</td><td>grep -C 2 "fail" log</td></tr>
+      <tr><td class="flag">-r</td><td class="flag flag-long">--recursive</td><td data-i18n="a.c4">Recurse into directories, following symlinks on the command line only.</td><td>grep -r "api" ./src</td></tr>
+      <tr><td class="flag">-R</td><td class="flag flag-long">--dereference-recursive</td><td data-i18n="a.c5">Like -r but follows all symlinks.</td><td>grep -R "api" ./src</td></tr>
+      <tr><td class="flag">--include</td><td class="flag flag-long"></td><td data-i18n="a.c6">Only search files matching a glob.</td><td>grep -r --include="*.py" "def"</td></tr>
+      <tr><td class="flag">--exclude</td><td class="flag flag-long"></td><td data-i18n="a.c7">Skip files matching a glob.</td><td>grep -r --exclude="*.log" .</td></tr>
+      <tr><td class="flag">--exclude-dir</td><td class="flag flag-long"></td><td data-i18n="a.c8">Skip directories by name — perfect for .git, node_modules.</td><td>grep -r --exclude-dir=.git .</td></tr>
+      <tr><td class="flag">-m N</td><td class="flag flag-long">--max-count=N</td><td data-i18n="a.c9">Stop reading a file after N matches.</td><td>grep -m 5 "warn" big.log</td></tr>
+    </tbody>
+  </table>
+
+  <div class="terminal" data-reveal>
+    <div class="terminal-head">
+      <div class="terminal-dots"><span></span><span></span><span></span></div>
+      <span>bash · real-world grep recipes</span>
+    </div>
+<div class="terminal-body"><span class="comment"># find all TODO comments across a Python project, with line numbers</span>
+<span class="prompt"></span>grep -rn --include=<span class="str">"*.py"</span> <span class="str">"TODO"</span> ./project
+
+<span class="comment"># extract every email address in a document (PCRE regex)</span>
+<span class="prompt"></span>grep -oP <span class="str">"[\w.+-]+@[\w-]+\.[\w.-]+"</span> contacts.txt
+
+<span class="comment"># find all IPv4 addresses in access logs</span>
+<span class="prompt"></span>grep -oE <span class="str">"([0-9]{1,3}\.){3}[0-9]{1,3}"</span> access.log | sort -u
+
+<span class="comment"># count how many times each error code appears</span>
+<span class="prompt"></span>grep -oE <span class="str">"HTTP/[0-9.]+ [0-9]+"</span> nginx.log | sort | uniq -c
+
+<span class="comment"># show 2 lines of context around every "panic" in kernel logs</span>
+<span class="prompt"></span>grep -C 2 <span class="str">"panic"</span> /var/log/dmesg
+
+<span class="comment"># find files containing 'import numpy' but not 'import pandas'</span>
+<span class="prompt"></span>grep -rl <span class="str">"import numpy"</span> . | xargs grep -L <span class="str">"import pandas"</span>
+
+<span class="comment"># a quiet check inside a shell script</span>
+<span class="prompt"></span>if grep -q <span class="str">"^success"</span> status.txt; then
+<span class="prompt"></span>    echo <span class="str">"build passed"</span>
+<span class="prompt"></span>fi
+
+<span class="comment"># search a whole codebase, skip version control + deps</span>
+<span class="prompt"></span>grep -rn --exclude-dir={.git,node_modules,dist} <span class="str">"deprecated"</span> .</div>
+  </div>
+</section>
+
+<!-- MASTERY -->
+<section id="mastery">
+  <div class="section-head" data-reveal>
+    <div class="section-num">05</div>
+    <div>
+      <div class="section-kicker" data-i18n="m.kicker">Putting it together</div>
+      <h2 class="section-title" data-i18n="m.title">Wildcards <em>locate</em> files. grep <em>locates</em> the words inside them.</h2>
+    </div>
+  </div>
+
+  <div class="demo" data-reveal>
+    <div class="terminal">
+      <div class="terminal-head">
+        <div class="terminal-dots"><span></span><span></span><span></span></div>
+        <span>wildcards + grep pipelines</span>
+      </div>
+<div class="terminal-body"><span class="comment"># glob finds the files, grep searches inside them</span>
+<span class="prompt"></span>grep <span class="str">"database"</span> logs/*.log
+
+<span class="comment"># braces generate names, grep tests each</span>
+<span class="prompt"></span>grep <span class="str">"ERROR"</span> app-{2024,2025,2026}.log
+
+<span class="comment"># find + grep: best for very large trees</span>
+<span class="prompt"></span>find . -name <span class="str">"*.conf"</span> -exec grep -l <span class="str">"port"</span> {} +
+
+<span class="comment"># the classic pipe: stream through grep</span>
+<span class="prompt"></span>ps aux | grep -v grep | grep python
+
+<span class="comment"># double-filter: only Python files mentioning async def</span>
+<span class="prompt"></span>grep -rln --include=<span class="str">"*.py"</span> <span class="str">"async def"</span> .</div>
+    </div>
+    <div class="note">
+      <h5 data-i18n="m.n1.h">Why the pipe matters</h5>
+      <p data-i18n="m.n1.p">In Unix, the pipe <code style="color:var(--accent)">|</code> is the connective tissue. When grep reads from standard input rather than a file, it becomes a filter you can insert anywhere — after <code style="color:var(--accent)">ps</code>, <code style="color:var(--accent)">journalctl</code>, <code style="color:var(--accent)">curl</code>, <code style="color:var(--accent)">history</code>, or a hundred others.</p>
+    </div>
+  </div>
+
+  <div class="demo" data-reveal>
+    <div class="note">
+      <h5 data-i18n="m.n2.h">A small checklist</h5>
+      <p data-i18n="m.n2.p"><strong style="color:var(--ink)">1.</strong> Quote patterns in single quotes to stop the shell touching them.<br><strong style="color:var(--ink)">2.</strong> Reach for <code style="color:var(--accent)">-E</code> the moment you need <code style="color:var(--accent)">|</code> or <code style="color:var(--accent)">+</code>.<br><strong style="color:var(--ink)">3.</strong> Use <code style="color:var(--accent)">-F</code> when the pattern contains punctuation you don't want interpreted.<br><strong style="color:var(--ink)">4.</strong> <code style="color:var(--accent)">-r --exclude-dir</code> is faster than you think on modern SSDs.<br><strong style="color:var(--ink)">5.</strong> When debugging, add <code style="color:var(--accent)">-n</code> and <code style="color:var(--accent)">--color=auto</code>.</p>
+    </div>
+    <div class="note">
+      <h5 data-i18n="m.n3.h">Beyond grep</h5>
+      <p data-i18n="m.n3.p">Once you're fluent, its descendants become compelling: <code style="color:var(--accent)">ripgrep</code> (<code style="color:var(--accent)">rg</code>) is faster on trees, <code style="color:var(--accent)">ag</code> respects .gitignore, and <code style="color:var(--accent)">ack</code> is tuned for source code. They all speak roughly the same regex — the skills transfer directly.</p>
+    </div>
+  </div>
+
+  <div class="pull" data-reveal data-i18n="m.pull">If you can describe a line of text with a pattern, you can find every instance of it on your machine in milliseconds. That is a superpower — and it's been free since 1974.</div>
+</section>
+
+<footer>
+  <div data-i18n="footer">Wildcards · Patterns · grep &nbsp;—&nbsp; <strong>a field guide</strong> &nbsp;/&nbsp; end of transmission</div>
+</footer>
+
+<script>
+  // --- i18n dictionary ---
+  const i18n = {
+    en: {
+      "topbar.session": "/dev/tty · active session",
+      "topbar.lang": "language",
+
+      "hero.t1": "Wildcards,",
+      "hero.t2": "patterns",
+      "hero.t3": "and the",
+      "hero.t4": "power of",
+      "hero.t5": "grep",
+      "hero.label": "A field guide · linux shell",
+      "hero.intro": "A practical tour through the glyphs that filter the filesystem — and the tool that made text searching a verb. Built for people who live in terminals.",
+      "hero.spec1.k": "Topics", "hero.spec1.v": "Globs · Regex · grep",
+      "hero.spec2.k": "Level",  "hero.spec2.v": "Beginner → Advanced",
+      "hero.spec3.k": "Sections","hero.spec4.k": "Examples",
+
+      "w.kicker": "Shell globbing",
+      "w.title": "Wildcards: the shell's <em>little vocabulary</em> for matching many things at once.",
+      "w.p1": "Before a command even begins to run, the shell quietly rewrites your words. Type <code>ls *.txt</code> and Bash doesn't hand <code>*.txt</code> to <code>ls</code> at all — it first expands that pattern into every matching filename. This silent substitution is called <strong>globbing</strong>, and mastering its handful of symbols is what separates clicking files from commanding them.",
+      "w.p2": "Wildcards operate on <strong>filenames</strong>, not on arbitrary text. They are part of the shell. This is the critical distinction between globs and the regular expressions we will meet later.",
+      "w.core": "The core symbols",
+      "w.star.h": "Asterisk",
+      "w.star.p": "Matches zero or more of any character, except a leading dot. The workhorse of the shell.",
+      "w.q.h": "Question mark",
+      "w.q.p": "Matches exactly one single character. Useful when you know the length.",
+      "w.br.h": "Brackets",
+      "w.br.p": "Match exactly one character from the enclosed set or range.",
+      "w.neg.h": "Negated set",
+      "w.neg.p": "Match any single character <em>not</em> in the set. In Bash you can also write <code>[^…]</code>.",
+      "w.br2.h": "Brace expansion",
+      "w.br2.p": "Not a glob — it expands a comma list into multiple strings before matching.",
+      "w.gs.h": "Globstar",
+      "w.gs.p": "With <code>shopt -s globstar</code>, recursively matches directories at any depth.",
+      "w.gotcha.h": "The <em>silent gotcha</em>",
+      "w.gotcha.p": "If a glob matches nothing, Bash by default passes the literal pattern to the command — which can produce confusing errors. Turn on <code style=\"color:var(--accent)\">shopt -s nullglob</code> to make unmatched globs expand to nothing, or <code style=\"color:var(--accent)\">failglob</code> to throw an error instead.",
+      "w.hidden.h": "Hidden files are <em>hidden on purpose</em>",
+      "w.hidden.p": "A bare <code style=\"color:var(--accent)\">*</code> will not match files beginning with a dot. To include dotfiles, enable <code style=\"color:var(--accent)\">shopt -s dotglob</code>, or be explicit: <code style=\"color:var(--accent)\">.* *</code>.",
+
+      "p.kicker": "Brace expansion & pattern creation",
+      "p.title": "Creating <em>patterns</em> with <code style=\"font-family:'JetBrains Mono', monospace; font-size: 0.85em; background: rgba(255,255,255,0.06); padding:4px 12px; border-radius: 4px; color: var(--accent); font-style: normal;\">{ }</code> — generating, not matching.",
+      "p.p1": "Brace expansion is often filed next to wildcards, but it does something fundamentally different. Wildcards <strong>match existing names</strong>. Braces <strong>invent new ones</strong>. The shell performs brace expansion first, <em>before</em> any filename lookup — so you can use it to create directories, write repetitive commands in one line, or generate sequences.",
+      "p.c1.h": "Comma-separated alternatives",
+      "p.c1.p": "The simplest form. <code>{a,b,c}</code> expands to three copies of the surrounding text, one for each element. Order is preserved exactly.",
+      "p.c2.h": "Numeric and alphabetic sequences",
+      "p.c2.p": "Two dots declare a range. Numbers, letters, padded numbers, and even stepped ranges all work — perfect for batch operations.",
+      "p.c3.h": "Nested and combined braces",
+      "p.c3.p": "Braces can nest, and adjacent braces produce a Cartesian product. This is where pattern creation becomes genuinely expressive.",
+      "p.pull": "Brace expansion is a text generator. Wildcards are a filesystem filter. Knowing which you need is the difference between a command that works and a command that fails silently.",
+
+      "g.kicker": "grep · global regular expression print",
+      "g.title": "Meet <em>grep</em> — the text search that turned into a verb.",
+      "g.p1": "<strong>grep</strong> takes its name from an old <em>ed</em> editor command: <code>g/re/p</code> — globally search for a regular expression and print. Written by Ken Thompson in 1974, it remains one of the most universally used tools on any Unix-like system. If Linux is a verb, grepping is one of its most common conjugations.",
+      "g.p2": "The syntax is simple: <code>grep PATTERN FILE</code>. The behaviour is deep — because the <em>pattern</em> is a regular expression, and because grep has accumulated an armoury of flags over fifty years of use.",
+      "g.regex": "Regular expression flavours",
+      "g.regex.p": "grep accepts three dialects of regex, each unlocked by a flag. Knowing which one you're in prevents half the frustrations of pattern matching.",
+      "g.bre.h": "Basic Regex",
+      "g.bre.p": "The default. Metacharacters like <code style=\"background: rgba(255,255,255,0.06); padding: 1px 4px;\">+</code>, <code style=\"background: rgba(255,255,255,0.06); padding: 1px 4px;\">?</code>, <code style=\"background: rgba(255,255,255,0.06); padding: 1px 4px;\">{ }</code>, <code style=\"background: rgba(255,255,255,0.06); padding: 1px 4px;\">( )</code> must be escaped with a backslash to gain special meaning.",
+      "g.ere.h": "Extended Regex",
+      "g.ere.p": "What most people expect from regex. <code style=\"background: rgba(255,255,255,0.06); padding: 1px 4px;\">+ ? | ( ) { }</code> are all special by default — no escaping needed. Also available as the separate command <code style=\"background: rgba(255,255,255,0.06); padding: 1px 4px;\">egrep</code>.",
+      "g.pcre.h": "Perl-Compatible",
+      "g.pcre.p": "The most powerful: lookaheads, lookbehinds, <code style=\"background: rgba(255,255,255,0.06); padding: 1px 4px;\">\\d</code>, <code style=\"background: rgba(255,255,255,0.06); padding: 1px 4px;\">\\w</code>, non-greedy quantifiers. Not available on every build.",
+      "g.f.h": "Fixed strings",
+      "g.f.p": "Turn regex <em>off</em>. The pattern is treated as a literal string. Fast, safe, and what you want when searching for symbols like <code style=\"background: rgba(255,255,255,0.06); padding: 1px 4px;\">*.txt</code> verbatim.",
+      "g.meta": "Regex metacharacters at a glance",
+      "g.meta.th1": "Symbol", "g.meta.th2": "Meaning", "g.meta.th3": "Example",
+      "g.meta.t1": "Any single character",
+      "g.meta.t2": "Start of line anchor",
+      "g.meta.t3": "End of line anchor",
+      "g.meta.t4": "Zero or more of previous",
+      "g.meta.t5": "One or more (ERE)",
+      "g.meta.t6": "Zero or one (ERE)",
+      "g.meta.t7": "Character class",
+      "g.meta.t8": "Negated class",
+      "g.meta.t9": "Alternation (ERE)",
+      "g.meta.t10": "Grouping (ERE)",
+      "g.meta.t11": "Repetition range",
+      "g.meta.t12": "Word boundary",
+      "g.meta.t13": "Digit, word, whitespace (PCRE)",
+
+      "a.kicker": "Every flag that matters",
+      "a.title": "grep's <em>arsenal</em> — arguments explained, one at a time.",
+      "a.sub1": "— Matching control",
+      "a.sub2": "— Output control",
+      "a.sub3": "— Context & scope",
+      "a.th3": "Description", "a.th4": "Example",
+      "a.r1": "Case-insensitive matching — Cat, CAT, cat all match.",
+      "a.r2": "Select <em>non</em>-matching lines — the inverse search.",
+      "a.r3": "Match only whole words — \"cat\" won't match \"category\".",
+      "a.r4": "Match only entire lines (pattern must span the full line).",
+      "a.r5": "Enable Extended Regex: +, ?, |, ( ), { } are special.",
+      "a.r6": "Treat pattern as literal — no regex interpretation.",
+      "a.r7": "Enable Perl-Compatible Regex. Supports \\d, \\w, lookarounds.",
+      "a.r8": "Supply multiple patterns; match any of them.",
+      "a.r9": "Read patterns (one per line) from FILE.",
+      "a.o1": "Print only the count of matching lines per file.",
+      "a.o2": "Prefix each match with its 1-based line number.",
+      "a.o3": "Print filename with each match (default when multiple files).",
+      "a.o4": "Suppress filename prefix on output.",
+      "a.o5": "Print only the names of files containing a match.",
+      "a.o6": "Print only files that contain <em>no</em> match.",
+      "a.o7": "Print only the matched substring, not the whole line.",
+      "a.o8": "Silent mode — exit 0 if found, 1 if not. For scripts.",
+      "a.o9": "Highlight matches. Most shells alias it on by default.",
+      "a.c1": "Print N lines <em>after</em> each match.",
+      "a.c2": "Print N lines <em>before</em> each match.",
+      "a.c3": "Print N lines of context on both sides.",
+      "a.c4": "Recurse into directories, following symlinks on the command line only.",
+      "a.c5": "Like -r but follows all symlinks.",
+      "a.c6": "Only search files matching a glob.",
+      "a.c7": "Skip files matching a glob.",
+      "a.c8": "Skip directories by name — perfect for .git, node_modules.",
+      "a.c9": "Stop reading a file after N matches.",
+
+      "m.kicker": "Putting it together",
+      "m.title": "Wildcards <em>locate</em> files. grep <em>locates</em> the words inside them.",
+      "m.n1.h": "Why the pipe matters",
+      "m.n1.p": "In Unix, the pipe <code style=\"color:var(--accent)\">|</code> is the connective tissue. When grep reads from standard input rather than a file, it becomes a filter you can insert anywhere — after <code style=\"color:var(--accent)\">ps</code>, <code style=\"color:var(--accent)\">journalctl</code>, <code style=\"color:var(--accent)\">curl</code>, <code style=\"color:var(--accent)\">history</code>, or a hundred others.",
+      "m.n2.h": "A small checklist",
+      "m.n2.p": "<strong style=\"color:var(--ink)\">1.</strong> Quote patterns in single quotes to stop the shell touching them.<br><strong style=\"color:var(--ink)\">2.</strong> Reach for <code style=\"color:var(--accent)\">-E</code> the moment you need <code style=\"color:var(--accent)\">|</code> or <code style=\"color:var(--accent)\">+</code>.<br><strong style=\"color:var(--ink)\">3.</strong> Use <code style=\"color:var(--accent)\">-F</code> when the pattern contains punctuation you don't want interpreted.<br><strong style=\"color:var(--ink)\">4.</strong> <code style=\"color:var(--accent)\">-r --exclude-dir</code> is faster than you think on modern SSDs.<br><strong style=\"color:var(--ink)\">5.</strong> When debugging, add <code style=\"color:var(--accent)\">-n</code> and <code style=\"color:var(--accent)\">--color=auto</code>.",
+      "m.n3.h": "Beyond grep",
+      "m.n3.p": "Once you're fluent, its descendants become compelling: <code style=\"color:var(--accent)\">ripgrep</code> (<code style=\"color:var(--accent)\">rg</code>) is faster on trees, <code style=\"color:var(--accent)\">ag</code> respects .gitignore, and <code style=\"color:var(--accent)\">ack</code> is tuned for source code. They all speak roughly the same regex — the skills transfer directly.",
+      "m.pull": "If you can describe a line of text with a pattern, you can find every instance of it on your machine in milliseconds. That is a superpower — and it's been free since 1974.",
+
+      "footer": "Wildcards · Patterns · grep &nbsp;—&nbsp; <strong>a field guide</strong> &nbsp;/&nbsp; end of transmission"
+    },
+    ru: {
+      "topbar.session": "/dev/tty · активная сессия",
+      "topbar.lang": "язык",
+
+      "hero.t1": "Шаблоны,",
+      "hero.t2": "паттерны",
+      "hero.t3": "и мощь",
+      "hero.t4": "команды",
+      "hero.t5": "grep",
+      "hero.label": "Полевое руководство · linux shell",
+      "hero.intro": "Практический экскурс по символам, которыми оболочка фильтрует файловую систему, и по инструменту, превратившему поиск по тексту в глагол. Для тех, кто живёт в терминале.",
+      "hero.spec1.k": "Темы", "hero.spec1.v": "Globs · Regex · grep",
+      "hero.spec2.k": "Уровень",  "hero.spec2.v": "Новичок → Продвинутый",
+      "hero.spec3.k": "Разделов","hero.spec4.k": "Примеров",
+
+      "w.kicker": "Глоббинг в оболочке",
+      "w.title": "Шаблоны (wildcards): <em>малый словарь</em> оболочки для одновременного поиска многих имён.",
+      "w.p1": "Ещё до запуска команды оболочка незаметно переписывает ваши слова. Когда вы вводите <code>ls *.txt</code>, Bash вовсе не передаёт <code>*.txt</code> команде <code>ls</code> — он сначала раскрывает этот шаблон в список всех подходящих имён файлов. Этот тихий процесс называется <strong>глоббингом</strong>, и владение его десятком символов отличает того, кто кликает по файлам, от того, кто ими командует.",
+      "w.p2": "Шаблоны оболочки работают с <strong>именами файлов</strong>, а не с произвольным текстом. Это часть самой оболочки — и это ключевое отличие globs от регулярных выражений, с которыми мы встретимся позже.",
+      "w.core": "Основные символы",
+      "w.star.h": "Звёздочка",
+      "w.star.p": "Совпадает с нулём или более любых символов, кроме начальной точки. Главная рабочая лошадка оболочки.",
+      "w.q.h": "Знак вопроса",
+      "w.q.p": "Совпадает ровно с одним любым символом. Полезно, когда известна длина.",
+      "w.br.h": "Квадратные скобки",
+      "w.br.p": "Совпадают ровно с одним символом из указанного набора или диапазона.",
+      "w.neg.h": "Отрицание набора",
+      "w.neg.p": "Совпадает с одним символом, которого <em>нет</em> в наборе. В Bash также пишут <code>[^…]</code>.",
+      "w.br2.h": "Brace-расширение",
+      "w.br2.p": "Это не глоб — оно разворачивает список через запятую в несколько строк ещё до поиска файлов.",
+      "w.gs.h": "Globstar",
+      "w.gs.p": "С <code>shopt -s globstar</code> рекурсивно совпадает с каталогами любой глубины.",
+      "w.gotcha.h": "Тихий <em>подвох</em>",
+      "w.gotcha.p": "Если шаблон ничему не соответствует, Bash по умолчанию передаёт команде сам шаблон как строку, что приводит к странным ошибкам. Включите <code style=\"color:var(--accent)\">shopt -s nullglob</code>, чтобы несовпавшие шаблоны превращались в пустоту, или <code style=\"color:var(--accent)\">failglob</code>, чтобы получить ошибку.",
+      "w.hidden.h": "Скрытые файлы — <em>скрыты намеренно</em>",
+      "w.hidden.p": "Голая <code style=\"color:var(--accent)\">*</code> не совпадает с файлами, начинающимися с точки. Чтобы включить dot-файлы, используйте <code style=\"color:var(--accent)\">shopt -s dotglob</code> или пишите явно: <code style=\"color:var(--accent)\">.* *</code>.",
+
+      "p.kicker": "Brace-расширение и создание паттернов",
+      "p.title": "Создание <em>паттернов</em> через <code style=\"font-family:'JetBrains Mono', monospace; font-size: 0.85em; background: rgba(255,255,255,0.06); padding:4px 12px; border-radius: 4px; color: var(--accent); font-style: normal;\">{ }</code> — генерация, а не поиск.",
+      "p.p1": "Brace-расширение часто ставят рядом с шаблонами, но оно делает принципиально другое. Шаблоны <strong>находят существующие имена</strong>. Фигурные скобки <strong>придумывают новые</strong>. Оболочка выполняет brace-расширение в первую очередь, <em>до</em> какого-либо поиска файлов — поэтому его удобно использовать для создания директорий, повторяющихся команд в одну строку и генерации последовательностей.",
+      "p.c1.h": "Альтернативы через запятую",
+      "p.c1.p": "Простейшая форма. <code>{a,b,c}</code> разворачивается в три копии окружающего текста, по одной на элемент. Порядок сохраняется.",
+      "p.c2.h": "Числовые и буквенные диапазоны",
+      "p.c2.p": "Две точки задают диапазон. Работают числа, буквы, числа с ведущими нулями и даже диапазоны с шагом — идеально для массовых операций.",
+      "p.c3.h": "Вложенные и комбинированные скобки",
+      "p.c3.p": "Скобки можно вкладывать, а соседние скобки дают декартово произведение. Именно здесь создание паттернов становится по-настоящему выразительным.",
+      "p.pull": "Brace-расширение — это генератор строк. Шаблоны — это фильтр по файловой системе. Понимание разницы — это граница между командой, которая работает, и командой, которая молча ломается.",
+
+      "g.kicker": "grep · global regular expression print",
+      "g.title": "Знакомьтесь — <em>grep</em>, поиск по тексту, ставший глаголом.",
+      "g.p1": "Название <strong>grep</strong> идёт от команды старого редактора <em>ed</em>: <code>g/re/p</code> — глобально искать регулярное выражение и печатать. Её написал Кен Томпсон в 1974 году, и по сей день она — одна из самых распространённых программ в любой Unix-подобной системе. Если Linux — это глагол, то «грепнуть» — одно из его самых частых спряжений.",
+      "g.p2": "Синтаксис прост: <code>grep ПАТТЕРН ФАЙЛ</code>. Поведение глубоко, потому что <em>паттерн</em> — это регулярное выражение, и потому что за пятьдесят лет grep обзавёлся целым арсеналом флагов.",
+      "g.regex": "Диалекты регулярных выражений",
+      "g.regex.p": "grep принимает три диалекта regex, каждый включается своим флагом. Понимание того, в каком вы сейчас, снимает половину разочарований работы с паттернами.",
+      "g.bre.h": "Basic Regex",
+      "g.bre.p": "По умолчанию. Метасимволы вроде <code style=\"background: rgba(255,255,255,0.06); padding: 1px 4px;\">+</code>, <code style=\"background: rgba(255,255,255,0.06); padding: 1px 4px;\">?</code>, <code style=\"background: rgba(255,255,255,0.06); padding: 1px 4px;\">{ }</code>, <code style=\"background: rgba(255,255,255,0.06); padding: 1px 4px;\">( )</code> требуют обратного слеша, чтобы получить специальное значение.",
+      "g.ere.h": "Extended Regex",
+      "g.ere.p": "То, чего большинство и ждёт от regex. <code style=\"background: rgba(255,255,255,0.06); padding: 1px 4px;\">+ ? | ( ) { }</code> специальны сразу — экранировать не нужно. Также доступен как отдельная команда <code style=\"background: rgba(255,255,255,0.06); padding: 1px 4px;\">egrep</code>.",
+      "g.pcre.h": "Perl-совместимый",
+      "g.pcre.p": "Самый мощный: lookahead, lookbehind, <code style=\"background: rgba(255,255,255,0.06); padding: 1px 4px;\">\\d</code>, <code style=\"background: rgba(255,255,255,0.06); padding: 1px 4px;\">\\w</code>, нежадные квантификаторы. Доступен не в каждой сборке.",
+      "g.f.h": "Литеральные строки",
+      "g.f.p": "<em>Выключает</em> regex. Паттерн воспринимается буквально. Быстро, безопасно и то, что нужно при поиске символов вроде <code style=\"background: rgba(255,255,255,0.06); padding: 1px 4px;\">*.txt</code> как есть.",
+      "g.meta": "Метасимволы regex с одного взгляда",
+      "g.meta.th1": "Символ", "g.meta.th2": "Значение", "g.meta.th3": "Пример",
+      "g.meta.t1": "Любой один символ",
+      "g.meta.t2": "Якорь начала строки",
+      "g.meta.t3": "Якорь конца строки",
+      "g.meta.t4": "Ноль или более предыдущего",
+      "g.meta.t5": "Один или более (ERE)",
+      "g.meta.t6": "Ноль или один (ERE)",
+      "g.meta.t7": "Символьный класс",
+      "g.meta.t8": "Отрицательный класс",
+      "g.meta.t9": "Альтернация (ERE)",
+      "g.meta.t10": "Группировка (ERE)",
+      "g.meta.t11": "Диапазон повторений",
+      "g.meta.t12": "Граница слова",
+      "g.meta.t13": "Цифра, слово, пробел (PCRE)",
+
+      "a.kicker": "Все важные флаги",
+      "a.title": "<em>Арсенал</em> grep — аргументы с пояснениями, один за другим.",
+      "a.sub1": "— Управление поиском",
+      "a.sub2": "— Управление выводом",
+      "a.sub3": "— Контекст и область",
+      "a.th3": "Описание", "a.th4": "Пример",
+      "a.r1": "Поиск без учёта регистра — Cat, CAT, cat — всё совпадает.",
+      "a.r2": "Выбирает строки, <em>не</em> соответствующие паттерну.",
+      "a.r3": "Искать только целые слова — «cat» не совпадёт с «category».",
+      "a.r4": "Совпадение должно покрывать всю строку целиком.",
+      "a.r5": "Включает Extended Regex: +, ?, |, ( ), { } — специальные.",
+      "a.r6": "Рассматривает паттерн буквально — без regex-интерпретации.",
+      "a.r7": "Включает Perl-совместимый regex. Поддержка \\d, \\w, lookarounds.",
+      "a.r8": "Несколько паттернов; совпадение с любым из них.",
+      "a.r9": "Читать паттерны (по одному на строку) из файла.",
+      "a.o1": "Печатать только количество совпавших строк на файл.",
+      "a.o2": "Префикс каждой строки номером, начиная с 1.",
+      "a.o3": "Печатать имя файла перед каждой строкой (по умолчанию при нескольких файлах).",
+      "a.o4": "Подавить вывод имени файла.",
+      "a.o5": "Печатать только имена файлов, в которых есть совпадение.",
+      "a.o6": "Печатать только файлы, в которых совпадений <em>нет</em>.",
+      "a.o7": "Печатать только совпавшую подстроку, а не всю строку.",
+      "a.o8": "Тихий режим — exit 0 при совпадении, 1 иначе. Для скриптов.",
+      "a.o9": "Подсвечивать совпадения. В большинстве оболочек уже включено по алиасу.",
+      "a.c1": "Печатать N строк <em>после</em> каждого совпадения.",
+      "a.c2": "Печатать N строк <em>до</em> каждого совпадения.",
+      "a.c3": "Печатать N строк контекста с обеих сторон.",
+      "a.c4": "Рекурсивный обход каталогов; симлинки в командной строке раскрываются.",
+      "a.c5": "Как -r, но раскрывает все симлинки.",
+      "a.c6": "Искать только в файлах, подходящих под шаблон.",
+      "a.c7": "Пропускать файлы, подходящие под шаблон.",
+      "a.c8": "Пропускать каталоги по имени — идеально для .git, node_modules.",
+      "a.c9": "Прекратить чтение файла после N совпадений.",
+
+      "m.kicker": "Собираем всё вместе",
+      "m.title": "Шаблоны <em>находят</em> файлы. grep <em>находит</em> слова внутри них.",
+      "m.n1.h": "Почему так важен pipe",
+      "m.n1.p": "В Unix pipe <code style=\"color:var(--accent)\">|</code> — это соединительная ткань. Когда grep читает со стандартного ввода, а не из файла, он превращается в фильтр, который можно вставить куда угодно — после <code style=\"color:var(--accent)\">ps</code>, <code style=\"color:var(--accent)\">journalctl</code>, <code style=\"color:var(--accent)\">curl</code>, <code style=\"color:var(--accent)\">history</code> и сотен других команд.",
+      "m.n2.h": "Маленький чек-лист",
+      "m.n2.p": "<strong style=\"color:var(--ink)\">1.</strong> Заключайте паттерны в одинарные кавычки, чтобы оболочка их не трогала.<br><strong style=\"color:var(--ink)\">2.</strong> Берите <code style=\"color:var(--accent)\">-E</code>, как только нужны <code style=\"color:var(--accent)\">|</code> или <code style=\"color:var(--accent)\">+</code>.<br><strong style=\"color:var(--ink)\">3.</strong> Используйте <code style=\"color:var(--accent)\">-F</code>, когда в паттерне есть знаки препинания, которые не должны интерпретироваться.<br><strong style=\"color:var(--ink)\">4.</strong> <code style=\"color:var(--accent)\">-r --exclude-dir</code> работает быстрее, чем кажется, на современных SSD.<br><strong style=\"color:var(--ink)\">5.</strong> При отладке добавляйте <code style=\"color:var(--accent)\">-n</code> и <code style=\"color:var(--accent)\">--color=auto</code>.",
+      "m.n3.h": "Жизнь после grep",
+      "m.n3.p": "Когда свободно владеете grep, его наследники становятся всё интереснее: <code style=\"color:var(--accent)\">ripgrep</code> (<code style=\"color:var(--accent)\">rg</code>) быстрее на деревьях, <code style=\"color:var(--accent)\">ag</code> уважает .gitignore, а <code style=\"color:var(--accent)\">ack</code> заточен под исходники. Они все говорят почти на одном regex — навыки переносятся напрямую.",
+      "m.pull": "Если вы можете описать строку текста паттерном — вы найдёте все её вхождения на машине за миллисекунды. Это сверхспособность, и она бесплатна с 1974 года.",
+
+      "footer": "Шаблоны · Паттерны · grep &nbsp;—&nbsp; <strong>полевое руководство</strong> &nbsp;/&nbsp; конец передачи"
+    }
+  };
+
+  function applyLang(lang) {
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const key = el.getAttribute('data-i18n');
+      const val = i18n[lang] && i18n[lang][key];
+      if (val !== undefined) el.innerHTML = val;
+    });
+    document.documentElement.lang = lang;
+    document.querySelectorAll('.lang-switch button').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.lang === lang);
+    });
+  }
+
+  document.querySelectorAll('.lang-switch button').forEach(btn => {
+    btn.addEventListener('click', () => applyLang(btn.dataset.lang));
+  });
+
+  // Reveal on scroll
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.classList.add('in');
+        io.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.1 });
+  document.querySelectorAll('[data-reveal]').forEach(el => io.observe(el));
+
+  // Active scroll indicator
+  const sections = document.querySelectorAll('header[id], section[id]');
+  const dots = document.querySelectorAll('.scroll-indicator a');
+  window.addEventListener('scroll', () => {
+    let current = 0;
+    sections.forEach((sec, i) => {
+      const rect = sec.getBoundingClientRect();
+      if (rect.top <= 120) current = i;
+    });
+    dots.forEach((d, i) => d.classList.toggle('active', i === current));
+  });
+
+  // Init
+  applyLang('en');
+</script>
+</body>
+</html>
